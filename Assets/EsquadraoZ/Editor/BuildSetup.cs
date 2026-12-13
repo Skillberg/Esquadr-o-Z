@@ -35,6 +35,14 @@ namespace EsquadraoZ
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            // o jogo lê toques pelo sistema clássico de entrada (Input Manager)
+            var settings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (settings != null && settings.Length > 0)
+            {
+                var so = new SerializedObject(settings[0]);
+                var input = so.FindProperty("activeInputHandler");
+                if (input != null) { input.intValue = 0; so.ApplyModifiedProperties(); }
+            }
             AssetDatabase.SaveAssets();
             Debug.Log("EsquadraoZ: compilação Android preparada.");
         }
