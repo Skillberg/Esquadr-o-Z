@@ -51,7 +51,7 @@ namespace EsquadraoZ
                 var arr = gso.FindProperty("m_AlwaysIncludedShaders");
                 if (arr != null)
                 {
-                    foreach (var name in new[] { "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Color", "GUI/Text Shader" })
+                    foreach (var name in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Color", "GUI/Text Shader" })
                     {
                         var sh = Shader.Find(name);
                         if (sh == null) continue;

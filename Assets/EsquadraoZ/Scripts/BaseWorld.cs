@@ -61,9 +61,13 @@ namespace EsquadraoZ
             if (baseMat == null)
             {
                 // shader simples e leve, incluído na compilação pelo BuildSetup
-                Shader sh = Shader.Find("Legacy Shaders/Diffuse");
-                if (sh == null) sh = Shader.Find("Mobile/Diffuse");
-                if (sh == null) sh = Shader.Find("Standard");
+                Shader sh = null;
+                foreach (var name in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit",
+                                             "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Standard", "Unlit/Color" })
+                {
+                    var cand = Shader.Find(name);
+                    if (cand != null && cand.isSupported) { sh = cand; break; }
+                }
                 if (sh != null) baseMat = new Material(sh);
                 else
                 {
