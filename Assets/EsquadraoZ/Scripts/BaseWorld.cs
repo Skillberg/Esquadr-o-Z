@@ -60,8 +60,16 @@ namespace EsquadraoZ
             if (mats.TryGetValue(c, out var m)) return m;
             if (baseMat == null)
             {
-                var t = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                baseMat = t.GetComponent<Renderer>().sharedMaterial; Destroy(t);
+                // shader simples e leve, incluído na compilação pelo BuildSetup
+                Shader sh = Shader.Find("Legacy Shaders/Diffuse");
+                if (sh == null) sh = Shader.Find("Mobile/Diffuse");
+                if (sh == null) sh = Shader.Find("Standard");
+                if (sh != null) baseMat = new Material(sh);
+                else
+                {
+                    var t = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    baseMat = t.GetComponent<Renderer>().sharedMaterial; Destroy(t);
+                }
             }
             m = new Material(baseMat); m.color = c;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);

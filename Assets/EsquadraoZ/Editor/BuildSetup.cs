@@ -43,6 +43,28 @@ namespace EsquadraoZ
                 var input = so.FindProperty("activeInputHandler");
                 if (input != null) { input.intValue = 0; so.ApplyModifiedProperties(); }
             }
+            // garante que os shaders usados por código entrem no APK (senão tudo fica rosa)
+            var gfx = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (gfx != null && gfx.Length > 0)
+            {
+                var gso = new SerializedObject(gfx[0]);
+                var arr = gso.FindProperty("m_AlwaysIncludedShaders");
+                if (arr != null)
+                {
+                    foreach (var name in new[] { "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Color", "GUI/Text Shader" })
+                    {
+                        var sh = Shader.Find(name);
+                        if (sh == null) continue;
+                        bool has = false;
+                        for (int i = 0; i < arr.arraySize; i++)
+                            if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) { has = true; break; }
+                        if (has) continue;
+                        arr.InsertArrayElementAtIndex(arr.arraySize);
+                        arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+                    }
+                    gso.ApplyModifiedProperties();
+                }
+            }
             AssetDatabase.SaveAssets();
             Debug.Log("EsquadraoZ: compilação Android preparada.");
         }
