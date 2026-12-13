@@ -49,7 +49,7 @@ namespace EsquadraoZ
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             go.AddComponent<GraphicRaycaster>();
             canvasRT = (RectTransform)go.transform;
-            if (FindFirstObjectByType<EventSystem>() == null)
+            if (FindAnyObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("EventSystem"); es.AddComponent<EventSystem>(); es.AddComponent<StandaloneInputModule>();
             }

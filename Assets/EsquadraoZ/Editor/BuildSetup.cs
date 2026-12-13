@@ -51,10 +51,17 @@ namespace EsquadraoZ
                 var arr = gso.FindProperty("m_AlwaysIncludedShaders");
                 if (arr != null)
                 {
-                    foreach (var name in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Color", "GUI/Text Shader" })
+                    // remove shaders internos (DontSave) que quebram a compilação
+                    for (int i = arr.arraySize - 1; i >= 0; i--)
+                    {
+                        var o = arr.GetArrayElementAtIndex(i).objectReferenceValue;
+                        if (o != null && (o.hideFlags & HideFlags.DontSave) != 0)
+                            arr.DeleteArrayElementAtIndex(i);
+                    }
+                    foreach (var name in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Color" })
                     {
                         var sh = Shader.Find(name);
-                        if (sh == null) continue;
+                        if (sh == null || (sh.hideFlags & HideFlags.DontSave) != 0) continue;
                         bool has = false;
                         for (int i = 0; i < arr.arraySize; i++)
                             if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) { has = true; break; }

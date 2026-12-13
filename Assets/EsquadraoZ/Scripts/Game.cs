@@ -20,7 +20,7 @@ namespace EsquadraoZ
         }
         static void Create()
         {
-            if (FindFirstObjectByType<Game>() != null) return;
+            if (FindAnyObjectByType<Game>() != null) return;
             new GameObject("EsquadraoZ").AddComponent<Game>();
         }
 

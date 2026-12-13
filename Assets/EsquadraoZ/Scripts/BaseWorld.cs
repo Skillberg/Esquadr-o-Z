@@ -31,7 +31,7 @@ namespace EsquadraoZ
             I = this;
             cam = Camera.main;
             if (cam == null) { var c = new GameObject("Main Camera"); cam = c.AddComponent<Camera>(); c.tag = "MainCamera"; }
-            if (FindFirstObjectByType<Light>() == null)
+            if (FindAnyObjectByType<Light>() == null)
             {
                 var l = new GameObject("Sol").AddComponent<Light>(); l.type = LightType.Directional;
                 l.transform.rotation = Quaternion.Euler(50, -30, 0); l.intensity = 1.1f; l.shadows = LightShadows.Soft;
