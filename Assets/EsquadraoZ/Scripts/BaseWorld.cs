@@ -45,7 +45,7 @@ namespace EsquadraoZ
             var l = FindAnyObjectByType<Light>();
             if (l == null) l = new GameObject("Sol").AddComponent<Light>();
             l.type = LightType.Directional;
-            l.transform.rotation = Quaternion.Euler(48, 205, 0);
+            l.transform.rotation = Quaternion.Euler(42, 192, 0);
             l.color = new Color(1f, .95f, .86f); l.intensity = 1.05f;
             l.shadows = LightShadows.Soft; l.shadowStrength = .55f;
             l.shadowBias = .04f; l.shadowNormalBias = .3f;
@@ -125,7 +125,7 @@ namespace EsquadraoZ
                 for (int y = 0; y < N; y++)
                     for (int x = 0; x < N; x++)
                     {
-                        float v = .90f + .07f * Lattice(g1, 8, x, y, N) + .04f * Lattice(g2, 16, x, y, N) - .035f * (float)rnd.NextDouble();
+                        float v = .94f + .035f * Lattice(g1, 8, x, y, N) + .02f * Lattice(g2, 16, x, y, N) - .02f * (float)rnd.NextDouble();
                         byte b = (byte)Mathf.Clamp(v * 255f, 0, 255);
                         px[y * N + x] = new Color32(b, b, b, 255);
                     }
@@ -222,7 +222,7 @@ namespace EsquadraoZ
         {
             var s = new GameObject("Cenario").transform; s.SetParent(root, false);
             P(PrimitiveType.Cube, s, new Vector3(8, -0.25f, 8), new Vector3(17, 0.5f, 17), "#dccaa0").GetComponent<Renderer>().sharedMaterial = MT(G.Hex("#dccaa0"), 5);
-            P(PrimitiveType.Cube, s, new Vector3(8, -0.6f, 8), new Vector3(40, 0.4f, 40), "#a7905f").GetComponent<Renderer>().sharedMaterial = MT(G.Hex("#a7905f"), 10);
+            P(PrimitiveType.Cube, s, new Vector3(8, -0.6f, 8), new Vector3(40, 0.4f, 40), "#a7905f").GetComponent<Renderer>().sharedMaterial = MT(G.Hex("#a7905f"), 24);
             // faixa de grama por dentro da cerca
             P(PrimitiveType.Cube, s, new Vector3(.5f, .012f, 8), new Vector3(.95f, .03f, 15.8f), "#94b862");
             P(PrimitiveType.Cube, s, new Vector3(15.5f, .012f, 8), new Vector3(.95f, .03f, 15.8f), "#94b862");
