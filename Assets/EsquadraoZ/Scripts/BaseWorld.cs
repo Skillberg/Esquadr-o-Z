@@ -7,6 +7,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 
 namespace EsquadraoZ
 {
@@ -31,15 +32,32 @@ namespace EsquadraoZ
             I = this;
             cam = Camera.main;
             if (cam == null) { var c = new GameObject("Main Camera"); cam = c.AddComponent<Camera>(); c.tag = "MainCamera"; }
-            if (FindAnyObjectByType<Light>() == null)
-            {
-                var l = new GameObject("Sol").AddComponent<Light>(); l.type = LightType.Directional;
-                l.transform.rotation = Quaternion.Euler(50, -30, 0); l.intensity = 1.1f; l.shadows = LightShadows.Soft;
-            }
+            SetupLighting();
             root = new GameObject("Base").transform;
             BuildStatic();
             SetupCam();
             Sync();
+        }
+
+        // ---------------- luz, sombras e acabamento ----------------
+        public static void SetupLighting()
+        {
+            var l = FindAnyObjectByType<Light>();
+            if (l == null) l = new GameObject("Sol").AddComponent<Light>();
+            l.type = LightType.Directional;
+            l.transform.rotation = Quaternion.Euler(48, 205, 0);
+            l.color = new Color(1f, .95f, .86f); l.intensity = 1.05f;
+            l.shadows = LightShadows.Soft; l.shadowStrength = .55f;
+            l.shadowBias = .04f; l.shadowNormalBias = .3f;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(.78f, .80f, .88f);
+            RenderSettings.ambientEquatorColor = new Color(.62f, .58f, .52f);
+            RenderSettings.ambientGroundColor = new Color(.36f, .32f, .27f);
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.shadowResolution = ShadowResolution.High;
+            QualitySettings.shadowDistance = 160f;
+            QualitySettings.shadowCascades = 1;
+            QualitySettings.antiAliasing = 4;
         }
 
         public void SetupCam()
@@ -76,16 +94,123 @@ namespace EsquadraoZ
                 }
             }
             m = new Material(baseMat); m.color = c;
+            if (m.HasProperty("_MainTex")) m.mainTexture = Noise;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.1f);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.1f);
             mats[c] = m; return m;
         }
+        // material com textura repetida (chão, ruas)
+        readonly Dictionary<Color, Material> tiled = new Dictionary<Color, Material>();
+        public Material MT(Color c, float tile)
+        {
+            if (tiled.TryGetValue(c, out var m)) return m;
+            m = new Material(M(c)); m.mainTextureScale = new Vector2(tile, tile);
+            tiled[c] = m; return m;
+        }
+
+        // textura de ruído suave que se repete sem emenda
+        static Texture2D noise;
+        public static Texture2D Noise
+        {
+            get
+            {
+                if (noise != null) return noise;
+                const int N = 128;
+                var rnd = new System.Random(7);
+                float[,] g1 = new float[8, 8], g2 = new float[16, 16];
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) g1[x, y] = (float)rnd.NextDouble();
+                for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) g2[x, y] = (float)rnd.NextDouble();
+                var px = new Color32[N * N];
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++)
+                    {
+                        float v = .90f + .07f * Lattice(g1, 8, x, y, N) + .04f * Lattice(g2, 16, x, y, N) - .035f * (float)rnd.NextDouble();
+                        byte b = (byte)Mathf.Clamp(v * 255f, 0, 255);
+                        px[y * N + x] = new Color32(b, b, b, 255);
+                    }
+                noise = new Texture2D(N, N, TextureFormat.RGBA32, true);
+                noise.SetPixels32(px); noise.wrapMode = TextureWrapMode.Repeat;
+                noise.filterMode = FilterMode.Trilinear; noise.anisoLevel = 2; noise.Apply(true);
+                return noise;
+            }
+        }
+        static float Lattice(float[,] g, int n, int x, int y, int size)
+        {
+            float fx = x * n / (float)size, fy = y * n / (float)size;
+            int x0 = (int)fx, y0 = (int)fy; float tx = fx - x0, ty = fy - y0;
+            tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+            int x1 = (x0 + 1) % n, y1 = (y0 + 1) % n; x0 %= n; y0 %= n;
+            float a = Mathf.Lerp(g[x0, y0], g[x1, y0], tx), b = Mathf.Lerp(g[x0, y1], g[x1, y1], tx);
+            return Mathf.Lerp(a, b, ty) * 2f - 1f;
+        }
+
+        // caixa com bordas arredondadas (no lugar do cubo quadrado)
+        static readonly Dictionary<Vector3Int, Mesh> boxes = new Dictionary<Vector3Int, Mesh>();
+        public static Mesh RoundedBox(Vector3 size)
+        {
+            var key = new Vector3Int(Mathf.RoundToInt(size.x * 1000), Mathf.RoundToInt(size.y * 1000), Mathf.RoundToInt(size.z * 1000));
+            if (boxes.TryGetValue(key, out var cached)) return cached;
+            float r = Mathf.Min(.07f, Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * .22f);
+            Vector3 h = size * .5f, inner = h - Vector3.one * r;
+            var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            Vector3[] ns = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+            foreach (var n in ns)
+            {
+                Vector3 a = Mathf.Abs(n.y) > .5f ? Vector3.right : Vector3.up;
+                Vector3 b = Vector3.Cross(n, a); b = new Vector3(Mathf.Abs(b.x), Mathf.Abs(b.y), Mathf.Abs(b.z));
+                float hn = Vector3.Dot(h, new Vector3(Mathf.Abs(n.x), Mathf.Abs(n.y), Mathf.Abs(n.z)));
+                float ha = Vector3.Dot(h, a), hb = Vector3.Dot(h, b);
+                float[] ua = Axis(ha, r), vb = Axis(hb, r);
+                int start = verts.Count;
+                var flat = new Vector3[36];
+                for (int j = 0; j < 6; j++)
+                    for (int i = 0; i < 6; i++)
+                    {
+                        Vector3 p = n * hn + a * ua[i] + b * vb[j];
+                        flat[j * 6 + i] = p;
+                        Vector3 q = new Vector3(Mathf.Clamp(p.x, -inner.x, inner.x), Mathf.Clamp(p.y, -inner.y, inner.y), Mathf.Clamp(p.z, -inner.z, inner.z));
+                        Vector3 d = p - q; Vector3 nn = d.sqrMagnitude > 1e-12f ? d.normalized : n;
+                        verts.Add(q + nn * r); norms.Add(nn);
+                        uvs.Add(new Vector2((ua[i] + ha) / Mathf.Max(2 * ha, 1e-4f), (vb[j] + hb) / Mathf.Max(2 * hb, 1e-4f)));
+                    }
+                for (int j = 0; j < 5; j++)
+                    for (int i = 0; i < 5; i++)
+                    {
+                        int i00 = j * 6 + i, i10 = i00 + 1, i01 = i00 + 6, i11 = i01 + 1;
+                        AddTri(tris, flat, start, n, i00, i01, i10);
+                        AddTri(tris, flat, start, n, i10, i01, i11);
+                    }
+            }
+            var m = new Mesh { name = "caixa" };
+            m.SetVertices(verts); m.SetNormals(norms); m.SetUVs(0, uvs); m.SetTriangles(tris, 0);
+            m.RecalculateBounds();
+            boxes[key] = m; return m;
+        }
+        static float[] Axis(float hh, float r) => new[] { -hh, -hh + r * .35f, -hh + r, hh - r, hh - r * .35f, hh };
+        static void AddTri(List<int> tris, Vector3[] flat, int start, Vector3 n, int a, int b, int c)
+        {
+            if (Vector3.Dot(Vector3.Cross(flat[b] - flat[a], flat[c] - flat[a]), n) < 0) { int t = b; b = c; c = t; }
+            tris.Add(start + a); tris.Add(start + b); tris.Add(start + c);
+        }
+
         public GameObject P(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, string col, float rotY = 0, float rotZ = 0)
         {
-            var g = GameObject.CreatePrimitive(t);
-            g.transform.SetParent(parent, false);
-            g.transform.localPosition = pos; g.transform.localScale = scale;
+            GameObject g;
+            if (t == PrimitiveType.Cube)
+            {
+                g = new GameObject("bloco");
+                g.AddComponent<MeshFilter>().sharedMesh = RoundedBox(scale);
+                g.AddComponent<MeshRenderer>();
+                g.transform.SetParent(parent, false);
+                g.transform.localPosition = pos; g.transform.localScale = Vector3.one;
+            }
+            else
+            {
+                g = GameObject.CreatePrimitive(t);
+                g.transform.SetParent(parent, false);
+                g.transform.localPosition = pos; g.transform.localScale = scale;
+            }
             g.transform.localRotation = Quaternion.Euler(0, rotY, rotZ);
             g.GetComponent<Renderer>().sharedMaterial = M(G.Hex(col));
             var cl = g.GetComponent<Collider>(); if (cl) Destroy(cl);
@@ -96,23 +221,51 @@ namespace EsquadraoZ
         void BuildStatic()
         {
             var s = new GameObject("Cenario").transform; s.SetParent(root, false);
-            P(PrimitiveType.Cube, s, new Vector3(8, -0.25f, 8), new Vector3(17, 0.5f, 17), "#d9c59c");
-            P(PrimitiveType.Cube, s, new Vector3(8, -0.6f, 8), new Vector3(40, 0.4f, 40), "#b49d72");
+            P(PrimitiveType.Cube, s, new Vector3(8, -0.25f, 8), new Vector3(17, 0.5f, 17), "#dccaa0").GetComponent<Renderer>().sharedMaterial = MT(G.Hex("#dccaa0"), 5);
+            P(PrimitiveType.Cube, s, new Vector3(8, -0.6f, 8), new Vector3(40, 0.4f, 40), "#a7905f").GetComponent<Renderer>().sharedMaterial = MT(G.Hex("#a7905f"), 10);
+            // faixa de grama por dentro da cerca
+            P(PrimitiveType.Cube, s, new Vector3(.5f, .012f, 8), new Vector3(.95f, .03f, 15.8f), "#94b862");
+            P(PrimitiveType.Cube, s, new Vector3(15.5f, .012f, 8), new Vector3(.95f, .03f, 15.8f), "#94b862");
+            P(PrimitiveType.Cube, s, new Vector3(8, .014f, .5f), new Vector3(15.8f, .03f, .95f), "#94b862");
+            P(PrimitiveType.Cube, s, new Vector3(8, .014f, 15.5f), new Vector3(15.8f, .03f, .95f), "#94b862");
             foreach (int k in new[] { 5, 10 })
             {
-                P(PrimitiveType.Cube, s, new Vector3(k + .5f, 0.01f, 8), new Vector3(1, 0.02f, 14), "#8b8f96");
-                P(PrimitiveType.Cube, s, new Vector3(8, 0.012f, k + .5f), new Vector3(14, 0.02f, 1), "#8b8f96");
+                P(PrimitiveType.Cube, s, new Vector3(k + .5f, 0.01f, 8), new Vector3(1, 0.03f, 14), "#7d828a").GetComponent<Renderer>().sharedMaterial = MT(G.Hex("#7d828a"), 3);
+                P(PrimitiveType.Cube, s, new Vector3(8, 0.012f, k + .5f), new Vector3(14, 0.03f, 1), "#7d828a").GetComponent<Renderer>().sharedMaterial = MT(G.Hex("#7d828a"), 3);
+                // meio-fio, interrompido nos cruzamentos
+                foreach (var seg in new[] { new Vector2(1, 5), new Vector2(6, 10), new Vector2(11, 15) })
+                {
+                    float c = (seg.x + seg.y) / 2f, len = seg.y - seg.x;
+                    P(PrimitiveType.Cube, s, new Vector3(k + .03f, .04f, c), new Vector3(.07f, .08f, len), "#d6d3cc");
+                    P(PrimitiveType.Cube, s, new Vector3(k + .97f, .04f, c), new Vector3(.07f, .08f, len), "#d6d3cc");
+                    P(PrimitiveType.Cube, s, new Vector3(c, .04f, k + .03f), new Vector3(len, .08f, .07f), "#d6d3cc");
+                    P(PrimitiveType.Cube, s, new Vector3(c, .04f, k + .97f), new Vector3(len, .08f, .07f), "#d6d3cc");
+                }
                 for (int d = 1; d < 15; d += 2)
                 {
                     P(PrimitiveType.Cube, s, new Vector3(k + .5f, 0.03f, d + .5f), new Vector3(.08f, .01f, .6f), "#f5f5f5");
                     P(PrimitiveType.Cube, s, new Vector3(d + .5f, 0.03f, k + .5f), new Vector3(.6f, .01f, .08f), "#f5f5f5");
                 }
             }
-            // cerca
-            P(PrimitiveType.Cube, s, new Vector3(8, .2f, 0), new Vector3(16, .4f, .12f), "#7c5a32");
-            P(PrimitiveType.Cube, s, new Vector3(8, .2f, 16), new Vector3(16, .4f, .12f), "#7c5a32");
-            P(PrimitiveType.Cube, s, new Vector3(0, .2f, 8), new Vector3(.12f, .4f, 16), "#7c5a32");
-            P(PrimitiveType.Cube, s, new Vector3(16, .2f, 8), new Vector3(.12f, .4f, 16), "#7c5a32");
+            // cerca com postes
+            P(PrimitiveType.Cube, s, new Vector3(8, .28f, 0), new Vector3(16, .1f, .08f), "#8a6438");
+            P(PrimitiveType.Cube, s, new Vector3(8, .28f, 16), new Vector3(16, .1f, .08f), "#8a6438");
+            P(PrimitiveType.Cube, s, new Vector3(0, .28f, 8), new Vector3(.08f, .1f, 16), "#8a6438");
+            P(PrimitiveType.Cube, s, new Vector3(16, .28f, 8), new Vector3(.08f, .1f, 16), "#8a6438");
+            P(PrimitiveType.Cube, s, new Vector3(8, .12f, 0), new Vector3(16, .08f, .08f), "#7a5630");
+            P(PrimitiveType.Cube, s, new Vector3(8, .12f, 16), new Vector3(16, .08f, .08f), "#7a5630");
+            P(PrimitiveType.Cube, s, new Vector3(0, .12f, 8), new Vector3(.08f, .08f, 16), "#7a5630");
+            P(PrimitiveType.Cube, s, new Vector3(16, .12f, 8), new Vector3(.08f, .08f, 16), "#7a5630");
+            for (int i = 0; i <= 16; i++)
+            {
+                P(PrimitiveType.Cube, s, new Vector3(i, .2f, 0), new Vector3(.14f, .42f, .14f), "#5e4024");
+                P(PrimitiveType.Cube, s, new Vector3(i, .2f, 16), new Vector3(.14f, .42f, .14f), "#5e4024");
+                if (i > 0 && i < 16)
+                {
+                    P(PrimitiveType.Cube, s, new Vector3(0, .2f, i), new Vector3(.14f, .42f, .14f), "#5e4024");
+                    P(PrimitiveType.Cube, s, new Vector3(16, .2f, i), new Vector3(.14f, .42f, .14f), "#5e4024");
+                }
+            }
             // árvores na borda
             for (int i = 0; i < 16; i++)
             {
@@ -141,9 +294,17 @@ namespace EsquadraoZ
         {
             var m = LoadModel("arvore");
             if (m != null) { var t = new GameObject("arvore").transform; t.SetParent(p, false); t.localPosition = new Vector3(x, 0, z); FitModel(m, t, .9f); return; }
-            P(PrimitiveType.Cylinder, p, new Vector3(x, .3f, z), new Vector3(.12f, .3f, .12f), "#7c4a1e");
-            P(PrimitiveType.Sphere, p, new Vector3(x, .85f, z), new Vector3(.75f, .75f, .75f), "#3f7d2b");
-            P(PrimitiveType.Sphere, p, new Vector3(x + .15f, 1.1f, z - .1f), new Vector3(.45f, .45f, .45f), "#5aa83e");
+            // variação estável por posição: tamanho e tom de verde
+            int hsh = Mathf.Abs((int)(x * 73.1f) * 31 + (int)(z * 41.7f) * 17);
+            float k = .85f + (hsh % 7) * .05f;
+            string[] dark = { "#3f7d2b", "#356b2a", "#4a8a33" }, light = { "#5aa83e", "#6bb648", "#4f9a37" };
+            string d1 = dark[hsh % 3], l1 = light[(hsh / 3) % 3];
+            var tr = new GameObject("arvore").transform; tr.SetParent(p, false); tr.localPosition = new Vector3(x, 0, z); tr.localScale = Vector3.one * k;
+            tr.localRotation = Quaternion.Euler(0, hsh % 360, 0);
+            P(PrimitiveType.Cylinder, tr, new Vector3(0, .3f, 0), new Vector3(.12f, .3f, .12f), "#6b4220");
+            P(PrimitiveType.Sphere, tr, new Vector3(0, .8f, 0), new Vector3(.72f, .66f, .72f), d1);
+            P(PrimitiveType.Sphere, tr, new Vector3(.16f, 1.08f, -.08f), new Vector3(.46f, .44f, .46f), l1);
+            P(PrimitiveType.Sphere, tr, new Vector3(-.18f, .98f, .12f), new Vector3(.38f, .36f, .38f), l1);
         }
         void Tank(Transform p, float x, float z, float rot)
         {

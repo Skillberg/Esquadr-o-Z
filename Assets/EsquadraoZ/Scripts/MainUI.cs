@@ -341,7 +341,7 @@ namespace EsquadraoZ
             {
                 string id = i.id; var w = new WL();
                 w.label = Pill(new Vector2(300, 52), U.A(G.Hex("#111827"), .85f), out w.labelTxt, 28);
-                w.plot = Pill(new Vector2(150, 52), U.A(G.Hex("#111827"), .75f), out w.plotTxt, 32);
+                w.plot = Pill(new Vector2(240, 52), U.A(G.Hex("#111827"), .8f), out w.plotTxt, 28);
                 w.bar = U.R("barra", worldLayer); w.bar.anchorMin = w.bar.anchorMax = w.bar.pivot = new Vector2(.5f, .5f); w.bar.sizeDelta = new Vector2(260, 48);
                 U.Img(w.bar, U.A(G.Hex("#111827"), .9f)).rectTransform.Fill();
                 var f = U.Img(w.bar, G.Hex("#22c55e")); w.fill = f.rectTransform; w.fill.anchorMin = new Vector2(0, 0); w.fill.anchorMax = new Vector2(.5f, 1); w.fill.offsetMin = new Vector2(4, 4); w.fill.offsetMax = new Vector2(-4, -4);
@@ -380,11 +380,11 @@ namespace EsquadraoZ
 
                 bool showLabel = L > 0 && up == null && !training;
                 w.label.gameObject.SetActive(showLabel);
-                if (showLabel) { w.label.anchoredPosition = pb; w.labelTxt.text = (i.type == "qg" ? "QG" : G.T(i.id).name) + " " + L; }
+                if (showLabel) { w.label.anchoredPosition = pb; w.labelTxt.text = (i.type == "qg" ? "QG" : G.T(i.id).name) + "  Nv." + L; }
 
                 bool showPlot = L == 0 && up == null;
                 w.plot.gameObject.SetActive(showPlot);
-                if (showPlot) { w.plot.anchoredPosition = pb + new Vector2(0, 40); w.plotTxt.text = G.Unlocked(i.id) ? "+" : "QG " + i.req; w.plotTxt.color = G.Unlocked(i.id) ? Color.white : PINK; }
+                if (showPlot) { w.plot.anchoredPosition = pb + new Vector2(0, 40); w.plotTxt.text = G.Unlocked(i.id) ? "+" : "Requer QG " + i.req; w.plotTxt.color = G.Unlocked(i.id) ? Color.white : G.Hex("#fde68a"); }
 
                 bool showBar = up != null || training;
                 w.bar.gameObject.SetActive(showBar);
