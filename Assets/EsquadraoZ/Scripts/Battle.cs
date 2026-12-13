@@ -139,7 +139,7 @@ namespace EsquadraoZ
             }
             else if (type == "wave")
             {
-                int cnt = 5 + L * 2 + G.RndI(0, 4), hp = Mathf.RoundToInt(2 + L * 1.3f), cols = Mathf.Min(6, cnt);
+                int cnt = 5 + L * 2 + G.RndI(0, 4), hp = Mathf.Max(1, Mathf.RoundToInt((2 + L * 1.3f) * Live.C.enemyMult)), cols = Mathf.Min(6, cnt);
                 for (int i = 0; i < cnt; i++)
                 {
                     int col = i % cols, row = i / cols; bool big = L >= 2 && G.Rnd(0, 1) < .1f;
@@ -172,7 +172,7 @@ namespace EsquadraoZ
         }
         void SpawnBoss()
         {
-            float hp = Mathf.Round(100 * Mathf.Pow(L, 1.35f) + 60);
+            float hp = Mathf.Round((100 * Mathf.Pow(L, 1.35f) + 60) * Live.C.enemyMult);
             boss = new Boss { x = 0, z = SPAWN_Z, hp = hp, max = hp, atk = 1.4f };
             boss.tr = W.P(PrimitiveType.Capsule, root, new Vector3(0, 1.8f, boss.z), new Vector3(2f, 1.8f, 2f), "#7c3aed").transform;
             W.P(PrimitiveType.Sphere, boss.tr, new Vector3(-.2f, .5f, -.45f), new Vector3(.2f, .2f, .1f), "#fde047");

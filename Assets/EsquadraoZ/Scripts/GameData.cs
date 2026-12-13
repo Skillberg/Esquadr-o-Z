@@ -137,11 +137,11 @@ namespace EsquadraoZ
         public const int BMAX = 15, FOOD_PER_SOLDIER = 8;
         public static int[] Cost(string id, int L)
         {
-            var t = T(id); double m = Math.Pow(1.7, L - 1) * (id == "qg" ? 1.3 : 1);
+            var t = T(id); double m = Math.Pow(1.7, L - 1) * (id == "qg" ? 1.3 : 1) * Math.Max(.1, Live.C.costMult);
             return new[] { (int)Math.Round(t.c0 * m), (int)Math.Round(t.c1 * m) };
         }
-        public static int BTime(string id, int L) => (int)Math.Round(T(id).t0 * Math.Pow(1.75, L - 1));
-        public static double RateOf(string id) => T(id).rate * Lv(id);
+        public static int BTime(string id, int L) => Math.Max(1, (int)Math.Round(T(id).t0 * Math.Pow(1.75, L - 1) * Math.Max(.05, Live.C.timeMult)));
+        public static double RateOf(string id) => T(id).rate * Lv(id) * Math.Max(.1, Live.C.prodMult);
         public static int CapHours => 4 + 2 * Lv("armazem");
         public static long CapOf(string id) => (long)Math.Round(RateOf(id) * CapHours);
         public static long Stored(string id)
@@ -309,7 +309,7 @@ namespace EsquadraoZ
         {
             string msg = "";
             var p = P(id);
-            if (p != null && p.gems > 0) { S.gems += p.gems; msg = "+" + p.gems + " gemas"; }
+            if (p != null && p.gems > 0) { int gg = p.gems * (100 + Math.Max(0, Live.C.gemBonusPct)) / 100; S.gems += gg; msg = "+" + gg + " gemas"; }
             else if (id == "starter_pack")
             {
                 if (S.starter) return "";

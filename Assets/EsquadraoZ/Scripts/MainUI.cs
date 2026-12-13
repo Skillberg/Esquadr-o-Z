@@ -58,7 +58,7 @@ namespace EsquadraoZ
             battleLayer = Layer("battle"); modalLayer = Layer("modal"); toastLayer = Layer("toasts");
             BuildTopBar(); BuildBaseHud(); BuildNav(); BuildWorldLabels();
             SetTab("base");
-            if (G.CanDaily) Invoke(nameof(OpenDaily), 0.4f);
+            Invoke(nameof(StartupPopups), 0.4f);
         }
         RectTransform Layer(string n) { var r = U.R(n, canvasRT); r.Fill(); return r; }
 
@@ -122,6 +122,8 @@ namespace EsquadraoZ
             SideBtn("alianca", "Aliança", 14, y0 + 175, true, () => Msg("Aliança", new[] { "Alianças, chat, ajuda nas obras e ataques a outros jogadores chegam na versão online do jogo.", "Em breve!" }, ("OK", DARK, (Action)CloseModal)),
                 p => { Shape(p, "#60a5fa", 58, 58, 0, 0, 45); var t = U.Txt(p, "*", 50, Color.white); t.rectTransform.Center(60, 60); });
             SideBtn("correio", "Correio", 14, y0 + 350, true, OpenMail, p => { Shape(p, "#e5e7eb", 80, 56, 0, 0); Shape(p, "#64748b", 46, 6, -16, 6, -35, false); Shape(p, "#64748b", 46, 6, 16, 6, 35, false); });
+            SideBtn("anuncio", "Anúncio", 14, y0 + 700, true, () => OpenNews(),
+                p => { Shape(p, "#f59e0b", 60, 40, -6, 0, 0); Shape(p, "#fde68a", 20, 56, 26, 0, 0); });
             SideBtn("inv", "Inventário", 14, y0 + 525, true, OpenInventory, p => { Shape(p, "#a3a3a3", 66, 62, 0, -8); Shape(p, "#737373", 36, 18, 0, 28); });
 
             // missão guia
@@ -249,6 +251,12 @@ namespace EsquadraoZ
         {
             var S = G.S;
             var st = new Stack(screenPanel, 40, 24, 1000);
+            if (!string.IsNullOrEmpty(Live.C.eventBanner) || Live.C.gemBonusPct > 0)
+            {
+                var ev = st.Box(90, G.Hex("#b45309"));
+                string evt = string.IsNullOrEmpty(Live.C.eventBanner) ? "EVENTO: +" + Live.C.gemBonusPct + "% de gemas em todos os pacotes!" : Live.C.eventBanner;
+                U.Txt(ev, evt, 32, Color.white).rectTransform.Fill(8);
+            }
             var warn = st.Box(70, G.Hex("#7f1d1d"));
             U.Txt(warn, Store.IsReal ? "Loja do Google Play" : "MODO TESTE: compras simuladas, nada é cobrado", 28, G.Hex("#fecaca")).rectTransform.Fill();
 
@@ -452,6 +460,7 @@ namespace EsquadraoZ
             dots["alianca"].SetActive(false);
             dots["correio"].SetActive(!S.mail);
             dots["inv"].SetActive(false);
+            dots["anuncio"].SetActive(Live.NewsPending);
             if (S.guide < G.GUIDE.Count)
             {
                 guideBox.gameObject.SetActive(true);
@@ -558,6 +567,18 @@ namespace EsquadraoZ
                     G.S.gems -= 300; G.S.b2Until = Math.Max(G.Now, G.S.b2Until) + 7L * 86400000L; G.Save();
                     CloseModal(); Toast("2º construtor contratado!", G.Hex("#a5f3fc")); Sfx.Good();
                 }));
+        }
+        void StartupPopups()
+        {
+            if (Live.NewsPending) OpenNews(true);
+            else if (G.CanDaily) OpenDaily();
+        }
+        public void OpenNews(bool thenDaily = false)
+        {
+            string title = string.IsNullOrEmpty(Live.C.newsTitle) ? "Anúncio" : Live.C.newsTitle;
+            string text = string.IsNullOrEmpty(Live.C.newsText) ? "Sem novidades no momento." : Live.C.newsText;
+            Msg(title, new[] { text.Replace("\\n", "\n"), "Versão dos recursos " + Live.C.resourceVersion },
+                ("OK", GREEN, () => { Live.MarkNewsSeen(); CloseModal(); if (thenDaily && G.CanDaily) OpenDaily(); }));
         }
         public void OpenDaily()
         {

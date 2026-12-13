@@ -1,0 +1,11 @@
+{
+  "resourceVersion": 1,
+  "newsTitle": "Anúncio",
+  "newsText": "Caro Comandante,\n\nBem-vindo ao Esquadrão Z! Esta é a primeira versão do jogo.\n\nNovidades:\n1. Base 3D com prédios, recursos e obras.\n2. Batalha com portais, zumbis e chefão.\n3. Atualizações automáticas de recursos ao abrir o jogo.",
+  "costMult": 1.0,
+  "timeMult": 1.0,
+  "prodMult": 1.0,
+  "enemyMult": 1.0,
+  "gemBonusPct": 0,
+  "eventBanner": ""
+}
